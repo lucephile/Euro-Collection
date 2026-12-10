@@ -729,3 +729,63 @@ Remplacé par une comparaison de **préfixes** (6 premières lettres de chaque m
 plutôt que des mots entiers — suffisant pour les noms propres géographiques malgré les variantes
 orthographiques entre langues ("meckle" reconnu commun aux deux), sans tomber dans la complexité
 d'un vrai algorithme de distance d'édition.
+
+## Tri chronologique des sets + correction dates 1999 (ajouté)
+
+### Tri chronologique
+`/sets` et `/sets/[username]` ont maintenant une liste déroulante "Trier par" :
+- **Pays (alphabétique)** : comportement d'origine, inchangé
+- **Année d'édition (chronologique)** : chaque **série** (pas chaque pays) est placée à sa propre
+  année de sortie (`coin_series.start_year`, déjà en base) ; à année égale, ordre alphabétique des
+  pays. Ça place naturellement la 2e série de la Belgique (2008) juste après la Slovénie (2007) et
+  avant Chypre/Malte (2008) et la 3e série belge (2009) juste avant la Slovaquie (2009), comme
+  demandé — sans changer la structure des données, juste l'ordre d'affichage.
+- Tri recalculé côté client (`useMemo`), aucun rechargement réseau au changement.
+
+### Correction des dates d'adoption (1999 vs 2002)
+`supabase/fix_1999_adoption_dates.sql` : corrige `countries.first_year` et le `start_year` de la
+toute première série (`sort_order = 0`) pour les 12 pays fondateurs (Allemagne, Autriche,
+Belgique, Espagne, Finlande, France, Grèce, Irlande, Italie, Luxembourg, Pays-Bas, Portugal) à
+1999 — certains n'affichaient que 2002 (date de mise en circulation physique des pièces) au lieu
+de la date réelle d'adoption de l'euro. Corrige aussi le libellé affiché ("(2002-)" → "(1999-)")
+uniquement là où c'était encore faux ; les libellés déjà corrects (ex: Belgique "1999-2007")
+restent inchangés. Idempotent, sûr à ré-exécuter.
+
+**À exécuter dans Supabase**, puis redéployer le code pour voir le tri chronologique.
+
+## Mise à jour 2026-2027 des commémoratives (ajouté)
+Pages monnaies-euros.com relues en novembre 2026 :
+- **2025** : à jour (36 pièces), rien à ajouter.
+- **2026** : 37 pièces (+9) — Belgique IGN, Croatie Vukovar, Irlande U2, Lettonie marché de Noël,
+  Lituanie Kaunas, Portugal Gulbenkian, Saint-Marin François d'Assise, Vatican x2.
+- **2027** : 12 pièces (+11), dont la **Bulgarie (2 pièces)** qui apparaît donc pour la première
+  fois en colonne sur `/commemoratives`.
+- `supabase/update_commemoratives_2026_2027.sql` : idempotent, rend les nouvelles pièces dans la
+  première ligne générique libre de l'année (crée une ligne si besoin) ; affiche en fin de script
+  le décompte par année (attendu : 36 / 37 / 12).
+- `scripts/download_new_images.py` : télécharge les 20 images vers l'arborescence du repo
+  euro-coin-images. Plusieurs pièces n'ont pas encore de visuel (image "à venir" générique) :
+  remplacer le fichier plus tard + purge jsDelivr.
+- Note : la Bulgarie n'a **aucune commémorative en 2026** sur la source. Sa pièce de 2€ de 2026
+  est la pièce de circulation (Cavalier de Madara), à cocher sur `/sets` (ligne Bulgarie).
+
+## Descriptions des pièces de set (ajouté)
+- `supabase/add_piece_descriptions.sql` : colonne `pieces.description` (texte libre, optionnelle).
+  **À exécuter AVANT de déployer le code** : les pages `/sets`, `/sets/[username]` et `/country`
+  demandent maintenant cette colonne, elles échoueraient sans elle.
+- Affichage : infobulle au survol (ordinateur) + fenêtre d'agrandissement du « + » (aussi sur mobile,
+  où l'infobulle n'existe pas). `CoinCell` accepte `info.description` ; les commémoratives sont
+  inchangées.
+- `scripts/modele_descriptions_sets.csv` : modèle prérempli des 344 pièces (séparateur `;`, UTF-8 avec
+  BOM pour Excel FR). Colonnes : `pays_slug;serie_numero;serie_libelle;valeur;description`.
+  La clé de rattachement est pays + numéro de série + valeur (le libellé n'est qu'informatif).
+- `scripts/descriptions_csv_to_sql.py` : CSV → `import_piece_descriptions.sql`. Accepte
+  `valeur` = une valeur, plusieurs séparées par `|` (ex `1c|2c|5c`) ou `*` (les 8). Ignore les
+  descriptions vides, signale pays/série/valeur inconnus et doublons.
+
+## Descriptions importées + correctif du convertisseur (ajouté)
+CSV reçu : 344 pièces décrites, 43 séries, aucune vide. Défaut trouvé et corrigé dans
+`descriptions_csv_to_sql.py` : un saut de ligne à l'intérieur d'une description (Monaco 1 €) était
+supprimé sans espace ("Rainier IIIet du Prince"). Le script lit maintenant le CSV fidèlement et
+remplace tout saut de ligne / espace multiple par une espace simple. Les virgules finales sont
+retirées avec un avertissement (3 cas, Allemagne 1c/2c/5c).

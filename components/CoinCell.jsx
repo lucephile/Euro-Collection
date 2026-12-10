@@ -23,7 +23,13 @@ export default function CoinCell({ imageUrl, alt, owned, info, onToggle }) {
         className={`coin-cell ${owned ? "owned" : "missing"}`}
         title={
           info
-            ? `${info.name}\nTirage : ${info.mintage?.toLocaleString("fr-FR") ?? "?"}\nÉmission : ${info.issueDate ?? "?"}`
+            ? [
+                info.name,
+                info.description,
+                info.name
+                  ? `Tirage : ${info.mintage?.toLocaleString("fr-FR") ?? "?"}\nÉmission : ${info.issueDate ?? "?"}`
+                  : null,
+              ].filter(Boolean).join("\n")
             : undefined
         }
         onClick={onToggle}
@@ -48,11 +54,15 @@ export default function CoinCell({ imageUrl, alt, owned, info, onToggle }) {
           <div className="coin-lightbox-content" onClick={(e) => e.stopPropagation()}>
             <img src={imageUrl} alt={alt} />
             {info && (
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8 }}>
-                <strong>{info.name}</strong>
-                <br />
-                Tirage : {info.mintage?.toLocaleString("fr-FR") ?? "?"} — Émission : {info.issueDate ?? "?"}
-              </p>
+              <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8 }}>
+                {info.name && <p style={{ margin: "0 0 4px" }}><strong>{info.name}</strong></p>}
+                {info.description && <p style={{ margin: "0 0 4px" }}>{info.description}</p>}
+                {info.name && (
+                  <p style={{ margin: 0 }}>
+                    Tirage : {info.mintage?.toLocaleString("fr-FR") ?? "?"} — Émission : {info.issueDate ?? "?"}
+                  </p>
+                )}
+              </div>
             )}
             <button className="coin-lightbox-close" onClick={() => setZoomed(false)}>
               Fermer

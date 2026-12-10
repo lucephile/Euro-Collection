@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import CoinCell from "../../components/CoinCell";
 import TableScrollWrapper from "../../components/TableScrollWrapper";
@@ -14,8 +14,9 @@ const VALUES = ["1c", "2c", "5c", "10c", "20c", "50c", "1e", "2e"];
 export default function SetsPage() {
   const router = useRouter();
   const [filters, setFilters] = useState({ hideOwned: false, hideMissing: false });
+  const [sortMode, setSortMode] = useState("alpha"); // "alpha" | "chrono"
   const [owned, setOwned] = useState({}); // { [piece_id]: true }
-  const [series, setSeries] = useState([]);
+  const [series, setSeries] = useState([]); // non trié : le tri se fait à l'affichage
   const [status, setStatus] = useState("loading"); // loading | error | ok
   const [user, setUser] = useState(null);
 
@@ -28,9 +29,9 @@ export default function SetsPage() {
       const { data, error } = await supabase
         .from("coin_series")
         .select(`
-          id, label, sort_order,
+          id, label, sort_order, start_year,
           countries ( name, slug, iso_code, sort_order ),
-          pieces ( id, value, image_url )
+          pieces ( id, value, image_url, description )
         `)
         .order("sort_order");
 
@@ -44,12 +45,12 @@ export default function SetsPage() {
         id: s.id,
         country: s.countries?.name ?? "?",
         countrySortOrder: s.countries?.sort_order ?? 0,
+        startYear: s.start_year,
         label: s.label,
         isoCode: s.countries?.iso_code?.toLowerCase(),
         // pieces indexées par valeur : { "1c": { id, image_url }, ... }
         pieces: Object.fromEntries((s.pieces ?? []).map((p) => [p.value, p])),
       }));
-      formatted.sort((a, b) => a.countrySortOrder - b.countrySortOrder || a.id - b.id);
       setSeries(formatted);
 
       if (user) {
@@ -58,6 +59,19 @@ export default function SetsPage() {
       setStatus("ok");
     })();
   }, []);
+
+  // Tri appliqué à l'affichage uniquement — les données brutes restent inchangées
+  const sortedSeries = useMemo(() => {
+    const copy = [...series];
+    if (sortMode === "chrono") {
+      // Chaque série (pas chaque pays) est placée à sa propre date de sortie ;
+      // à année égale, ordre alphabétique des pays.
+      copy.sort((a, b) => a.startYear - b.startYear || a.country.localeCompare(b.country, "fr") || a.id - b.id);
+    } else {
+      copy.sort((a, b) => a.countrySortOrder - b.countrySortOrder || a.id - b.id);
+    }
+    return copy;
+  }, [series, sortMode]);
 
   const wrapperClass = [
     filters.hideOwned ? "hide-owned" : "",
@@ -95,6 +109,16 @@ export default function SetsPage() {
         onChange={setFilters}
       />
 
+      <div style={{ margin: "12px 0" }}>
+        <label style={{ fontSize: 14 }}>
+          Trier par :{" "}
+          <select value={sortMode} onChange={(e) => setSortMode(e.target.value)} style={{ padding: 4 }}>
+            <option value="alpha">Pays (ordre alphabétique)</option>
+            <option value="chrono">Année d'édition (ordre chronologique)</option>
+          </select>
+        </label>
+      </div>
+
       {status === "loading" && <p>Chargement des {`>`}300 pièces…</p>}
       {status === "error" && (
         <p style={{ color: "#a33" }}>
@@ -125,7 +149,7 @@ export default function SetsPage() {
             </>
           }
         >
-          {series.map((serie) => (
+          {sortedSeries.map((serie) => (
             <tr key={serie.id}>
               <td style={{ whiteSpace: "nowrap" }}>
                 <div className="country-cell">
@@ -151,6 +175,7 @@ export default function SetsPage() {
                       <CoinCell
                         imageUrl={piece.image_url}
                         alt={`${v} ${serie.country}`}
+                        info={piece.description ? { description: piece.description } : undefined}
                         owned={!!owned[piece.id]}
                         onToggle={() => toggle(piece.id)}
                       />

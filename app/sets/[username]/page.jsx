@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import CoinCell from "../../../components/CoinCell";
 import TableScrollWrapper from "../../../components/TableScrollWrapper";
@@ -13,6 +13,7 @@ const VALUES = ["1c", "2c", "5c", "10c", "20c", "50c", "1e", "2e"];
 export default function PublicSetsPage() {
   const { username } = useParams();
   const [status, setStatus] = useState("loading"); // loading | not-found | private | ok
+  const [sortMode, setSortMode] = useState("alpha"); // "alpha" | "chrono"
   const [owned, setOwned] = useState({});
   const [series, setSeries] = useState([]);
 
@@ -25,9 +26,9 @@ export default function PublicSetsPage() {
       const { data, error } = await supabase
         .from("coin_series")
         .select(`
-          id, label, sort_order,
+          id, label, sort_order, start_year,
           countries ( name, slug, iso_code, sort_order ),
-          pieces ( id, value, image_url )
+          pieces ( id, value, image_url, description )
         `)
         .order("sort_order");
 
@@ -41,17 +42,27 @@ export default function PublicSetsPage() {
         id: s.id,
         country: s.countries?.name ?? "?",
         countrySortOrder: s.countries?.sort_order ?? 0,
+        startYear: s.start_year,
         label: s.label,
         isoCode: s.countries?.iso_code?.toLowerCase(),
         pieces: Object.fromEntries((s.pieces ?? []).map((p) => [p.value, p])),
       }));
-      formatted.sort((a, b) => a.countrySortOrder - b.countrySortOrder || a.id - b.id);
       setSeries(formatted);
 
       setOwned(await getOwnedPieces(profile.user_id));
       setStatus("ok");
     })();
   }, [username]);
+
+  const sortedSeries = useMemo(() => {
+    const copy = [...series];
+    if (sortMode === "chrono") {
+      copy.sort((a, b) => a.startYear - b.startYear || a.country.localeCompare(b.country, "fr") || a.id - b.id);
+    } else {
+      copy.sort((a, b) => a.countrySortOrder - b.countrySortOrder || a.id - b.id);
+    }
+    return copy;
+  }, [series, sortMode]);
 
   if (status === "loading") return <p>Chargement…</p>;
   if (status === "not-found") return <p>Aucun utilisateur avec le pseudo « {username} ».</p>;
@@ -63,6 +74,16 @@ export default function PublicSetsPage() {
       <p style={{ color: "var(--text-muted)" }}>
         Vue en lecture seule — partagez ce lien : <code>/sets/{username}</code>
       </p>
+
+      <div style={{ margin: "12px 0" }}>
+        <label style={{ fontSize: 14 }}>
+          Trier par :{" "}
+          <select value={sortMode} onChange={(e) => setSortMode(e.target.value)} style={{ padding: 4 }}>
+            <option value="alpha">Pays (ordre alphabétique)</option>
+            <option value="chrono">Année d'édition (ordre chronologique)</option>
+          </select>
+        </label>
+      </div>
 
       <TableScrollWrapper
         tableClassName="sets-table"
@@ -77,7 +98,7 @@ export default function PublicSetsPage() {
           </>
         }
       >
-        {series.map((serie) => (
+        {sortedSeries.map((serie) => (
           <tr key={serie.id}>
             <td style={{ whiteSpace: "nowrap" }}>
               <div className="country-cell">
@@ -103,6 +124,7 @@ export default function PublicSetsPage() {
                     <CoinCell
                       imageUrl={piece.image_url}
                       alt={`${v} ${serie.country}`}
+                      info={piece.description ? { description: piece.description } : undefined}
                       owned={!!owned[piece.id]}
                     />
                   ) : (

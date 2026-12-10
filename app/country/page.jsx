@@ -48,7 +48,7 @@ export default function CountryPage() {
     const [seriesRes, commemRes] = await Promise.all([
       supabase
         .from("coin_series")
-        .select("id, label, sort_order, pieces ( id, value, image_url )")
+        .select("id, label, sort_order, pieces ( id, value, image_url, description )")
         .eq("country_id", country.id)
         .order("sort_order"),
       supabase
@@ -133,6 +133,7 @@ export default function CountryPage() {
                               <CoinCell
                                 imageUrl={piece.image_url}
                                 alt={`${v} ${serie.label}`}
+                                info={piece.description ? { description: piece.description } : undefined}
                                 owned={!!ownedPieces[piece.id]}
                               />
                             ) : (
