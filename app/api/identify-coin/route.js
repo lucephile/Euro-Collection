@@ -4,6 +4,11 @@ import { createClient } from "@supabase/supabase-js";
 // En dessous, la photo part en évaluation humaine (status pending_review).
 const CONFIDENCE_THRESHOLD = 0.75;
 
+// Nombre maximal d'identifications par membre sur 24 h glissantes (chaque
+// appel consomme le quota Gemini du site). Réglable via IDENTIFY_DAILY_LIMIT.
+// Les administrateurs en sont dispensés.
+const DAILY_LIMIT = parseInt(process.env.IDENTIFY_DAILY_LIMIT || "10", 10);
+
 // Google retire ses modèles rapidement (gemini-2.0-flash a été arrêté le
 // 1er juin 2026). On utilise donc par défaut l'alias "latest", qui suit
 // automatiquement le modèle Flash courant, et on laisse la possibilité de
@@ -110,6 +115,23 @@ export async function POST(request) {
     return Response.json({ error: "Session invalide" }, { status: 401 });
   }
   const userId = userData.user.id;
+
+  // --- 0) Limite quotidienne par membre ---
+  const { data: adminRow } = await supabaseAdmin.from("admins").select("user_id").eq("user_id", userId).maybeSingle();
+  if (!adminRow) {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { count } = await supabaseAdmin
+      .from("coin_identifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", since);
+    if ((count ?? 0) >= DAILY_LIMIT) {
+      return Response.json(
+        { error: `Limite atteinte : ${DAILY_LIMIT} identifications par 24 h. Réessayez plus tard.` },
+        { status: 429 }
+      );
+    }
+  }
 
   let body;
   try {

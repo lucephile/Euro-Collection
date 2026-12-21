@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import CoinCell from "../../../components/CoinCell";
 import TableScrollWrapper from "../../../components/TableScrollWrapper";
+import ReportButton from "../../../components/ReportButton";
 import { supabase } from "../../../lib/supabaseClient";
 import { COIN_IMAGES_BASE } from "../../../lib/constants";
 import { getProfileByUsername, getOwnedPieces } from "../../../lib/collectionData";
@@ -74,6 +75,7 @@ export default function PublicSetsPage() {
       <p style={{ color: "var(--text-muted)" }}>
         Vue en lecture seule — partagez ce lien : <code>/sets/{username}</code>
       </p>
+      <ReportButton username={username} />
 
       <div style={{ margin: "12px 0" }}>
         <label style={{ fontSize: 14 }}>

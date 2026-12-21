@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import CoinCell from "../../../components/CoinCell";
 import TableScrollWrapper from "../../../components/TableScrollWrapper";
+import ReportButton from "../../../components/ReportButton";
 import { supabase } from "../../../lib/supabaseClient";
 import { NATIVE_NAMES } from "../../../lib/constants";
 import { getProfileByUsername, getOwnedCommemoratives } from "../../../lib/collectionData";
@@ -68,6 +69,7 @@ export default function PublicCommemorativesPage() {
       <p style={{ color: "var(--text-muted)" }}>
         Vue en lecture seule — partagez ce lien : <code>/commemoratives/{username}</code>
       </p>
+      <ReportButton username={username} />
 
       <TableScrollWrapper
         tableClassName="sets-table commem-table"

@@ -789,3 +789,49 @@ CSV reçu : 344 pièces décrites, 43 séries, aucune vide. Défaut trouvé et c
 supprimé sans espace ("Rainier IIIet du Prince"). Le script lit maintenant le CSV fidèlement et
 remplace tout saut de ligne / espace multiple par une espace simple. Les virgules finales sont
 retirées avec un avertissement (3 cas, Allemagne 1c/2c/5c).
+
+## Restructuration de la 2e série de la France (ajouté)
+Annonce de la 3e partie de la 2e série (centimes 1c/2c/5c, visuel Victor Hugo) : les 3 lignes
+France (1999-2021) / 2e série (2022-2023) / 2e série bis (2024-) deviennent 2 lignes :
+(1999-2021) et **2e série (2022-)** = 10c/20c/50c nouveaux visuels, 1€/2€ inchangés, 1c/2c/5c visuel
+Victor Hugo + nouvelle description.
+- `supabase/preview_restructure_france.sql` : lecture seule, nombre de membres ayant coché chaque
+  pièce de la France (à lancer avant).
+- `supabase/restructure_france_series2.sql` : bloc unique avec garde-fous (abandon sans rien modifier
+  si la structure n'est pas celle attendue). Coches : anciens centimes (visuel identique à la série 1)
+  reportés sur la série 1 ; 10c/20c/50c/1€/2€ de l'ex-série 3 reportés sur la série 2.
+- Image : `cents-hugo.webp` à déposer dans `sets/france/serie-2/` du repo euro-coin-images (une seule
+  image partagée par les 3 pièces 1c/2c/5c ; à scinder plus tard si les visuels diffèrent).
+- Description des centimes : texte proposé modifiable en tête du script (variable `v_desc_cents`).
+- `descriptions_csv_to_sql.py` : la France compte désormais 2 séries ; CSV modèle mis à jour.
+
+## Correctif France série 2 : dossier d'image + descriptions (ajouté)
+Cause : à la migration des images, les centimes des 3 séries françaises partageaient la même URL
+source ; `update ... where image_url = <ancienne URL>` les a tous rattachés au dossier `serie-1`.
+Le script de restructuration gardait le dossier d'origine → `serie-1/cents-hugo.webp`.
+`supabase/fix_france_series2_hugo.sql` pointe les 3 centimes vers `sets/france/serie-2/cents-hugo.webp`
+et met à jour les descriptions (centimes Victor Hugo ; 10c/20c/50c « Frappé à partir de 2024 »).
+
+## Administration du site — lot 1 (ajouté)
+**Ordre de mise en service** : (1) exécuter `supabase/add_admin.sql` ; (2) ajouter
+`https://<site>/reset-password` aux *Redirect URLs* de Supabase (Authentication → URL Configuration) ;
+(3) déployer ; (4) variable optionnelle `IDENTIFY_DAILY_LIMIT` (défaut 10 identifications / 24 h).
+
+- **Droits** : table `admins` (identifiant du compte, pas le pseudo), sans aucune policy → inaccessible
+  depuis le navigateur. Vérifiés côté serveur à chaque requête (`lib/adminServer.js`). Le compte
+  « phile » est promu par le SQL.
+- **`/admin`** : Membres (pseudo, email, inscription, dernière connexion, progression, identifications
+  24 h ; renommer, masquer, suspendre, lien de mot de passe, supprimer avec confirmation par saisie du
+  pseudo), Signalements, Statistiques, Journal, Administrateurs.
+- **Garde-fous serveur** : aucune action destructive sur un admin ; impossible de retirer le dernier
+  admin ; pseudo validé (`^[a-z0-9_-]{3,30}$`).
+- **Profil masqué** (`profiles.moderation_hidden`) : pseudo + collection invisibles au public et absents
+  des listes « qui cherche cette pièce ». Les membres ne peuvent pas lever eux-mêmes ce masquage
+  (privilèges de colonnes restreints). Un profil masqué/privé apparaît comme « introuvable ».
+- **Signalements** : lien « Signaler ce profil » sur `/sets/[pseudo]` et `/commemoratives/[pseudo]`
+  (connexion requise, un signalement ouvert par couple).
+- **Limite d'identifications** photo par membre (admins exemptés).
+- **`/reset-password`** : choix d'un nouveau mot de passe depuis le lien généré par l'admin.
+- Vérifications faites : compilation complète (16 pages) + 31 tests de logique sur base factice.
+  NON testé : base Supabase réelle, rendu navigateur.
+- Reste à faire (lot 2) : file de relecture des photos (nécessite le stockage des photos).
